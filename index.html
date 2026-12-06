@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Componium21</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f3efe6; --dot:#d8d0bf; --ink:#1f1d1a; --muted:#7b7468; --line:#e2dbcc;
+    --card:#fffdf8; --accent:#d6452b; --ok:#3f8f5a; --shadow:0 6px 24px rgba(40,30,10,.08),0 1px 2px rgba(40,30,10,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+  canvas#board{position:fixed;inset:0;touch-action:none;display:block}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+
+  /* top bar */
+  .top-left{position:fixed;top:16px;left:16px;display:flex;align-items:center;gap:12px;pointer-events:none}
+  .brand{font-family:"Instrument Serif",serif;font-size:28px;line-height:1;letter-spacing:-.01em}
+  .brand em{color:var(--accent)}
+  .status{pointer-events:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);padding:5px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+  .status i{width:7px;height:7px;border-radius:50%;background:#bbb3a3;display:block}
+  .status.live i{background:var(--ok);box-shadow:0 0 0 3px rgba(63,143,90,.18)}
+  .status.busy i{background:#e8a33d;animation:blink 1s infinite}
+  .status.err i{background:var(--accent)}
+  @keyframes blink{50%{opacity:.3}}
+  .top-right{position:fixed;top:16px;right:16px;display:flex;gap:8px}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);padding:9px 14px;border-radius:10px;font-size:13px;font-weight:500;box-shadow:var(--shadow)}
+  .btn:hover{border-color:#cfc6b4}
+  .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .btn.primary:hover{background:#000}
+  .btn svg{width:16px;height:16px}
+  .icon-btn{padding:9px}
+  .evolve{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:13px;font-weight:500;box-shadow:var(--shadow);cursor:default}
+  .evolve input{width:110px;accent-color:var(--ink)}
+  /* narrow screens: status tucks under the name, controls tighten */
+  @media (max-width: 900px){
+    .top-left{flex-direction:column;align-items:flex-start;gap:6px}
+    .evolve input{width:80px}
+  }
+  @media (max-width: 560px){
+    .evolve span{display:none}
+    .evolve{padding:0 10px;gap:6px}
+    .evolve input{width:64px}
+    .brand{font-size:24px}
+    #playLabel{display:none}
+    #playBtn{padding:9px 11px}
+  }
+  @media (max-width: 400px){
+    .brand{font-size:20px}
+    .metarow{margin-top:10px}
+    .evolve input{width:48px}
+    .top-right{gap:6px;right:12px}
+    .top-left{left:12px}
+  }
+  .evolve b{min-width:24px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+
+  /* toolbar */
+  .toolbar{position:fixed;left:16px;top:96px;bottom:16px;margin:auto 0;height:fit-content;max-height:calc(100vh - 112px);overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:4px;padding:8px;align-items:center}
+  .tool{width:40px;height:40px;border:none;background:transparent;border-radius:10px;display:grid;place-items:center;color:var(--muted)}
+  .tool svg{width:20px;height:20px}
+  .tool:hover{background:#f1ece2;color:var(--ink)}
+  .tool.on{background:var(--ink);color:#fff}
+  .sep{width:24px;height:1px;background:var(--line);margin:6px 0}
+  .swatch{width:22px;height:22px;border-radius:50%;border:2px solid transparent;outline:1px solid rgba(0,0,0,.08);cursor:pointer;margin:2px 0}
+  .swatch.on{border-color:var(--card);outline:2px solid var(--ink)}
+  .size{writing-mode:vertical-lr;direction:rtl;width:22px;height:84px;margin:4px 0;accent-color:var(--ink)}
+
+  .legend{position:fixed;right:18px;bottom:16px;font-size:12px;color:#a39a89;pointer-events:none;letter-spacing:.01em}
+
+  .text-entry{position:fixed;border:none;outline:1px dashed #b9b0a0;background:transparent;font-family:Inter,sans-serif;padding:0;margin:0;min-width:40px}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(31,29,26,.35);display:grid;place-items:center;z-index:20}
+  .modal-bg[hidden]{display:none}
+  .modal{width:min(440px,92vw);padding:24px;max-height:calc(100vh - 32px);overflow-y:auto}
+  .metarow{display:flex;align-items:center;gap:8px}
+  .about-link{pointer-events:auto;border:none;background:none;padding:4px 6px;font-size:12px;font-weight:500;color:var(--muted);border-radius:6px;cursor:pointer}
+  .about-link:hover{color:var(--ink);background:rgba(0,0,0,.04)}
+  .about-modal{width:min(560px,92vw)}
+  .about-modal .about{font-size:13.5px}
+  .about-modal .about p{font-size:13.5px}
+  .about-modal .about h4:first-child{font-size:28px;margin:0 0 8px}
+  .about{font-size:12.5px;line-height:1.55;color:#5f584d}
+  .about h4{font-family:"Instrument Serif",serif;font-weight:400;font-size:18px;color:var(--ink);margin:14px 0 4px}
+  .about h4:first-child{margin-top:4px}
+  .about p{margin:0 0 8px;color:#5f584d;font-size:12.5px}
+  .about ul{margin:0 0 8px;padding-left:18px}
+  .about li{margin:3px 0}
+  .about .tag{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:#fbefd8;color:#a8701a;vertical-align:2px;margin-left:4px}
+  .modal h3{font-family:"Instrument Serif",serif;font-weight:400;font-size:28px;margin:0 0 6px}
+  .modal p{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 16px}
+  .field{display:grid;gap:5px;margin-bottom:12px;font-size:12px;color:var(--muted)}
+  .field input[type=text],.field input[type=password]{font:inherit;font-size:14px;color:var(--ink);padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff}
+  .field input:focus{outline:none;border-color:var(--ink)}
+  details{font-size:12px;color:var(--muted);margin:4px 0 14px}
+  summary{cursor:pointer;margin-bottom:10px}
+  .check{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink);margin-bottom:16px}
+  .keyhelp{font-size:12px;color:var(--muted);margin:-4px 0 12px;line-height:1.5}
+  .keyhelp a{color:var(--accent);font-weight:500;text-decoration:none}
+  .keyhelp a:hover{text-decoration:underline}
+  .keyhelp details{margin:6px 0 0}
+  .keyhelp ol{margin:6px 0 0;padding-left:18px}
+  .keyhelp li{margin:2px 0}
+  .field select{font:inherit;font-size:14px;color:var(--ink);padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#fff}
+  .model-hint{font-size:12px;color:var(--muted);margin:-6px 0 10px;line-height:1.45}
+  .settings-error{font-size:13px;color:var(--accent);background:rgba(214,69,43,.08);border-radius:8px;padding:9px 11px;margin:0 0 12px;line-height:1.45}
+  .modal .actions{display:flex;justify-content:flex-end;gap:8px}
+
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;padding:10px 16px;border-radius:10px;box-shadow:var(--shadow);max-width:min(560px,90vw);z-index:30;opacity:0;transition:opacity .3s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="board"></canvas>
+
+<div class="top-left">
+  <div class="brand">Componium<em>21</em></div>
+  <div class="metarow">
+    <div class="status" id="status"><i></i><span>Not connected</span></div>
+    <button class="about-link" id="aboutBtn">About</button>
+  </div>
+</div>
+
+<div class="top-right">
+  <label class="evolve" title="Let the AI add to and reshape the canvas"><span>Evolve</span><input type="range" id="evolve" min="0" max="10" value="0"><b id="evolveVal">Off</b></label>
+  <button class="btn primary" id="playBtn">
+    <svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M7 4.5v15l13-7.5z"/></svg>
+    <span id="playLabel">Start music</span>
+  </button>
+  <button class="btn icon-btn" id="settingsBtn" title="Settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</div>
+
+<nav class="toolbar panel" id="toolbar">
+  <button class="tool on" data-tool="draw" title="Draw (D)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3-1 5-2.5 7-4.5L19.5 7a2.1 2.1 0 0 0-3-3L7 13.5C5 15.5 4 18 3 21z"/></svg></button>
+  <button class="tool" data-tool="text" title="Text (T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 6V4.5h14V6M12 4.5v15M9 19.5h6"/></svg></button>
+  <button class="tool" data-tool="image" title="Image (I) — or drop / paste one anywhere"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-9 8.5"/></svg></button>
+  <button class="tool" data-tool="move" title="Move (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
+  <button class="tool" data-tool="erase" title="Erase (E): touch something to remove it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9.5 18.5H5.5l-2-2z"/><path d="M9 11l4 4M9.5 18.5H20"/></svg></button>
+  <div class="sep"></div>
+  <div id="swatches"></div>
+  <input type="range" class="size" id="size" min="2" max="24" value="6" title="Brush / text size">
+  <div class="sep"></div>
+  <button class="tool" id="undoBtn" title="Undo (Ctrl/⌘+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button class="tool" id="clearBtn" title="Clear canvas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
+</nav>
+
+<div class="legend">bigger is louder &nbsp;·&nbsp; higher is brighter</div>
+
+
+<div class="modal-bg" id="aboutBg" hidden>
+  <div class="modal panel about-modal" role="dialog" aria-label="About Componium21">
+    <div class="about">
+        <h4>Componium21 <span class="tag">Experimental</span></h4>
+        <p>An experimental instrument: draw, write, or drop images on a blank page, and AI turns them into live, continuously generated music. No notation, no rules to learn. Just make marks and listen.</p>
+
+        <h4>The name</h4>
+        <p>In 1821, Amsterdam instrument maker Diederich Nikolaus Winkel built the <i>Componium</i>, a self-playing organ that could improvise. Two barrels took turns playing two-bar fragments; while one played, the other silently slid to a randomly chosen variation, so the machine could spin out endless variations on a theme. Audiences at its 1824 Paris demonstration were astonished. The original survives in the Musical Instruments Museum in Brussels.</p>
+        <p>Componium21 is that idea two centuries later: a machine that improvises, updated for the 21st century.</p>
+
+        <h4>The idea</h4>
+        <p>Most people can't read sheet music, but anyone can draw a line or write a word. This is an experiment in composing by intuition: the canvas is the only instrument, and curiosity is the only technique.</p>
+
+        <h4>How it works</h4>
+        <ul>
+          <li><b>Listening:</b> Google's Gemini looks at each thing you add and chooses an instrument for it, shaped by its color, line, shape, or meaning.</li>
+          <li><b>Playing:</b> Google's Lyria RealTime generates the music live from those choices, streaming continuously and drifting toward each change over a few seconds.</li>
+          <li><b>The canvas sets the mix:</b> bigger elements are louder, higher ones are brighter, and the tempo follows what's on the page.</li>
+          <li><b>A shared style:</b> once there are five or more elements, the canvas settles into one style so its voices play like a band, and that style keeps drifting as the canvas changes.</li>
+          <li><b>Evolve:</b> lets the AI add, move, rewrite, and retire marks on its own, from small touches (1) to constant change (10).</li>
+          <li><b>Privacy:</b> everything runs in your browser with your own Gemini key. Your canvas isn't saved or shared, and reloading clears it. What you add is sent to Google to be interpreted.</li>
+        </ul>
+
+        <h4>Limitations</h4>
+        <ul>
+          <li><b>It's experimental.</b> Lyria RealTime is itself an experimental Google model and may change or disappear.</li>
+          <li><b>Elements blend more than they layer.</b> The music is one continuous piece, so voices mix into a single sound rather than playing as separate tracks. The biggest few tend to be the most audible.</li>
+          <li><b>It isn't instant.</b> Changes take a few seconds to be heard, and tempo changes can cause a brief jump.</li>
+          <li><b>Results vary.</b> The same mark can sound different each time, and may not match what you imagined. That's part of the fun.</li>
+          <li><b>Free keys have low per-minute limits.</b> If you add things quickly, you may briefly see "waiting".</li>
+          <li><b>There's a content filter.</b> Explicit or hateful content is removed, and occasionally it may remove something harmless.</li>
+        </ul>
+    </div>
+    <div class="actions"><button type="button" class="btn primary" id="closeAbout">Close</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg" hidden>
+  <form class="modal panel" id="settingsForm">
+    <h3>Settings</h3>
+    <p>Gemini reads what's on your canvas, and Lyria RealTime plays the music. Your key stays in this browser and is sent only to Google's API.</p>
+    <label class="field">Gemini API key<input type="password" id="keyInput" autocomplete="off" placeholder="Paste your key"></label>
+    <div class="keyhelp">
+      Don't have a key? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get one free from Google AI Studio →</a>
+      <details>
+        <summary>How to get a key</summary>
+        <ol>
+          <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with a Google account.</li>
+          <li>Click <b>Create API key</b> and pick or create a project.</li>
+          <li>Copy the key and paste it above.</li>
+          <li>Recommended: back on the API Keys page, find your key (marked <b>Unrestricted</b>), choose <b>Restrict to Gemini API only</b>, then <b>Restrict key</b>. That way, a leaked key can't be used for other Google services.</li>
+        </ol>
+        <p style="margin:8px 0 0">Free keys work but have low per-minute limits, and Google may use free-tier requests to improve its products. Your key stays in this browser and is only sent to Google.</p>
+      </details>
+    </div>
+    <label class="check"><input type="checkbox" id="rememberKey" checked> Remember on this device</label>
+    <details>
+      <summary>Display</summary>
+      <label class="check"><input type="checkbox" id="showLabels"> Show interpretations</label>
+      <p style="margin:-8px 0 12px">Puts a small label under each element saying what the AI heard in it.</p>
+    </details>
+    <details>
+      <summary>Models</summary>
+      <label class="field">Vision model (hears your canvas)<select id="visionModel"></select></label>
+      <p class="model-hint" id="modelHint"></p>
+      <p class="model-hint">The music is always made by Google's Lyria RealTime, the only model that can play live.</p>
+    </details>
+    <p class="settings-error" id="settingsError" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn" id="cancelSettings">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" hidden>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+/* ---------- config ---------- */
+const SDK_URL = 'https://esm.sh/@google/genai@1.52.0';
+const DEFAULTS = { visionModel: 'gemini-3.1-flash-lite', backupModel: 'gemini-3.5-flash-lite', musicModel: 'models/lyria-realtime-exp' };
+// Tested vision models. Lyria RealTime is the only model that works for the live music, so it isn't selectable.
+const VISION_MODELS = [
+  { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite', hint: 'Fast and cheapest. Recommended.' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', hint: 'Slightly richer interpretations, about 1.5× the cost.' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', hint: 'Most imaginative, but slower, about 5× the cost, and often busy.' },
+];
+const PAPER = '#f3efe6';
+const COLORS = [
+  ['#1f1d1a','black ink','Felt piano'],
+  ['#d6452b','red','Distorted electric guitar'],
+  ['#e8a33d','amber','Funky brass'],
+  ['#3f8f5a','green','Fingerpicked acoustic guitar'],
+  ['#2f6db5','blue','Ambient synth pads'],
+  ['#7a4bc4','violet','Dreamy chillwave synth'],
+  ['#e66aa0','pink','Plucky synth arpeggios'],
+];
+const GROUP_IDLE_MS = 1400, GROUP_FAR_PX = 260;
+const STYLE_MIN_ELEMENTS = 5; // below this, each element is just its own instrument; at this size the canvas gets one shared style
+
+/* ---------- state ---------- */
+const $ = s => document.querySelector(s);
+const canvas = $('#board'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1, dirty = true;
+const S = {
+  tool: 'draw', color: COLORS[0][0], size: 6,
+  els: [], nextId: 1, hover: null,
+  group: null, groupTimer: null, stroke: null, drag: null,
+  bpm: 100, erasing: false, style: '',
+};
+let settings = loadSettings();
+let sdk = null, aiText = null, aiMusic = null, session = null;
+let audioCtx = null, outGain = null, analyser = null, nextStart = 0, level = 0;
+let playing = false, wantPlay = false, connecting = false;
+
+function loadSettings(){
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem('cc-settings') || '{}'); } catch {}
+  // Only tested models are kept (an automatic switch away from a retired model is the one exception, see interpretBatch).
+  const okModel = VISION_MODELS.some(m => m.id === s.visionModel) || (s.autoModel && s.visionModel === s.autoModel);
+  return { key: s.key || '', remember: s.remember !== false, visionModel: okModel ? s.visionModel : DEFAULTS.visionModel, autoModel: s.autoModel || '', musicModel: DEFAULTS.musicModel, showLabels: s.showLabels === true };
+}
+function saveSettings(){
+  try {
+    const toStore = { ...settings }; if (!settings.remember) delete toStore.key;
+    localStorage.setItem('cc-settings', JSON.stringify(toStore));
+  } catch {}
+}
+
+/* ---------- utils ---------- */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const colorName = c => (COLORS.find(x => x[0] === c) || [c, c])[1];
+let toastT;
+function toast(msg, ms = 4200){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+function setStatus(kind, text){ const el = $('#status'); el.className = 'status ' + (kind || ''); el.querySelector('span').textContent = text; }
+
+/* ---------- canvas sizing & render ---------- */
+function resize(){
+  DPR = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR; canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  dirty = true;
+}
+addEventListener('resize', resize); resize();
+
+function primaryColor(el){
+  if (el.type === 'drawing') return el.strokes[0]?.color || '#1f1d1a';
+  if (el.type === 'text') return el.color;
+  return '#1f1d1a';
+}
+function fontFor(el){ return `500 ${el.fs}px Inter, system-ui, sans-serif`; }
+
+function bboxOf(el){
+  if (el.type === 'drawing'){
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const s of el.strokes) for (const [x, y] of s.points){
+      const r = s.size / 2;
+      x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r);
+    }
+    return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
+  }
+  if (el.type === 'text'){
+    ctx.save(); ctx.font = fontFor(el); const w = ctx.measureText(el.text).width; ctx.restore();
+    return { x: el.x, y: el.y, w, h: el.fs * 1.2 };
+  }
+  return { x: el.x, y: el.y, w: el.w, h: el.h };
+}
+
+function drawStroke(c, s){
+  const p = s.points; if (!p.length) return;
+  c.strokeStyle = s.color; c.lineWidth = s.size; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(p[0][0], p[0][1]);
+  if (p.length === 1) c.lineTo(p[0][0] + 0.01, p[0][1]);
+  for (let i = 1; i < p.length - 1; i++){
+    const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2;
+    c.quadraticCurveTo(p[i][0], p[i][1], mx, my);
+  }
+  if (p.length > 1) c.lineTo(p[p.length - 1][0], p[p.length - 1][1]);
+  c.stroke();
+}
+function drawElement(c, el){
+  if (el.type === 'drawing') el.strokes.forEach(s => drawStroke(c, s));
+  else if (el.type === 'text'){ c.font = fontFor(el); c.fillStyle = el.color; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(el.text, el.x, el.y + el.fs * 0.1); }
+  else if (el.type === 'image'){ c.save(); c.beginPath(); c.roundRect(el.x, el.y, el.w, el.h, 6); c.clip(); c.drawImage(el.img, el.x, el.y, el.w, el.h); c.restore(); }
+}
+
+function render(){
+  dirty = false;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ddd5c5';
+  for (let x = 12; x < W; x += 24) for (let y = 12; y < H; y += 24) ctx.fillRect(x, y, 1.2, 1.2);
+
+  const totalW = S.els.reduce((a, e) => a + (e.muted || !e.prompt ? 0 : weightOf(e)), 0) || 1;
+  for (const el of S.els){
+    ctx.save();
+    if (el.muted) ctx.globalAlpha = 0.35;
+    if (playing && !el.muted && el.prompt){
+      const share = weightOf(el) / totalW;
+      ctx.shadowColor = primaryColor(el);
+      ctx.shadowBlur = 4 + level * 90 * (0.4 + share);
+    }
+    const rp = el.revealAt ? clamp((performance.now() - el.revealAt) / REVEAL_MS) : 1;
+    if (rp < 1 && el.type === 'drawing') el.strokes.forEach(s => drawStroke(ctx, { ...s, points: s.points.slice(0, Math.max(1, Math.ceil(s.points.length * rp))) }));
+    else { if (rp < 1) ctx.globalAlpha *= rp; drawElement(ctx, el); }
+    ctx.restore();
+    drawLabel(el);
+  }
+  if (settings.showLabels && styleActive(S.els.filter(e => e.prompt))){
+    ctx.save(); ctx.font = 'italic 400 20px "Instrument Serif", serif'; ctx.fillStyle = '#8f8778'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(S.style, W / 2, W <= 900 ? 100 : 22); // below the stacked header on narrow screens
+    ctx.restore();
+  }
+  if (S.group){ S.group.strokes.forEach(s => drawStroke(ctx, s)); }
+  if (S.stroke && !S.group?.strokes.includes(S.stroke)) drawStroke(ctx, S.stroke);
+}
+
+function drawLabel(el){
+  const b = el.bbox; const hl = S.hover === el.id;
+  if (hl){
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = S.tool === 'erase' ? '#d6452b' : '#8f8778'; ctx.lineWidth = 1;
+    ctx.strokeRect(b.x - 8, b.y - 8, b.w + 16, b.h + 16); ctx.restore();
+  }
+  if (!settings.showLabels){
+    // Interpretations hidden: only a quiet pulsing dot while the AI is still listening.
+    if (el.status === 'pending'){
+      ctx.save(); ctx.globalAlpha = 0.35 + 0.35 * Math.sin(performance.now() / 220);
+      ctx.fillStyle = '#8f8778'; ctx.beginPath(); ctx.arc(b.x + 4, b.y + b.h + 14, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    return;
+  }
+  let label;
+  if (el.status === 'pending') label = 'listening' + '.'.repeat(1 + Math.floor(performance.now() / 350) % 3);
+  else if (el.status === 'filtered') label = 'skipped by Lyria';
+  else label = el.prompt || '';
+  if (label && (el.owner === 'ai' || el.editedByAI)) label = '✦ ' + label;
+  if (!label) return;
+  if (label.length > 42) label = label.slice(0, 40) + '…';
+  ctx.save();
+  ctx.font = '500 11px Inter, system-ui, sans-serif';
+  const tw = ctx.measureText(label).width;
+  const x = b.x, y = b.y + b.h + 10;
+  ctx.fillStyle = el.status === 'filtered' ? 'rgba(214,69,43,.12)' : 'rgba(255,253,248,.92)';
+  ctx.strokeStyle = '#e2dbcc'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(x, y, tw + 16, 20, 6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = el.status === 'filtered' ? '#d6452b' : '#5f584d';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, x + 8, y + 10.5);
+  ctx.restore();
+}
+
+function frame(){
+  stepAnimations(performance.now());
+  if (analyser && playing){
+    const buf = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(buf);
+    let sum = 0; for (const v of buf) sum += v * v;
+    const rms = Math.sqrt(sum / buf.length);
+    level = level * 0.8 + clamp(rms * 3) * 0.2;
+  } else level *= 0.9;
+  const pending = S.els.some(e => e.status === 'pending');
+  if (dirty || playing || pending || level > 0.01) render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- elements ---------- */
+function addElement(el){
+  el.id = S.nextId++; el.status = 'pending'; el.prompt = ''; el.auto = null; el.muted = false; el.why = '';
+  el.bbox = bboxOf(el);
+  S.els.push(el); dirty = true; refreshUI();
+  interpret(el);
+}
+function removeElement(id){
+  const gone = S.els.find(e => e.id === id);
+  S.els = S.els.filter(e => e.id !== id);
+  if (!S.els.length) resetStyle(); else if (gone?.prompt) noteChange(`removed ${gone.prompt}`);
+  dirty = true; refreshUI(); pushUpdate();
+}
+function translate(el, dx, dy){
+  if (el.type === 'drawing') el.strokes.forEach(s => s.points.forEach(p => { p[0] += dx; p[1] += dy; }));
+  else { el.x += dx; el.y += dy; }
+  el.bbox = bboxOf(el);
+}
+function distToSeg(px, py, [ax, ay], [bx, by]){
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const t = l2 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+function hitTest(x, y){
+  for (let i = S.els.length - 1; i >= 0; i--){
+    const el = S.els[i], b = el.bbox;
+    if (x < b.x - 12 || x > b.x + b.w + 12 || y < b.y - 12 || y > b.y + b.h + 12) continue;
+    if (el.type !== 'drawing') return el;
+    for (const s of el.strokes){
+      const p = s.points, r = s.size / 2 + 10;
+      if (p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) <= r) return el;
+      for (let k = 1; k < p.length; k++) if (distToSeg(x, y, p[k - 1], p[k]) <= r) return el;
+    }
+  }
+  return null;
+}
+function eraseAt(x, y){ const el = hitTest(x, y); if (el){ removeElement(el.id); S.hover = null; } }
+
+/* ---------- drawing groups ---------- */
+function finalizeGroup(){
+  clearTimeout(S.groupTimer); S.groupTimer = null;
+  const g = S.group; S.group = null;
+  if (g && g.strokes.length) addElement({ type: 'drawing', strokes: g.strokes });
+}
+function groupBBox(g){ return bboxOf({ type: 'drawing', strokes: g.strokes }); }
+
+/* ---------- pointer input ---------- */
+const pt = e => [e.clientX, e.clientY];
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const [x, y] = pt(e);
+  if (S.tool === 'draw'){
+    canvas.setPointerCapture(e.pointerId);
+    if (S.group){
+      const b = groupBBox(S.group);
+      const far = x < b.x - GROUP_FAR_PX || x > b.x + b.w + GROUP_FAR_PX || y < b.y - GROUP_FAR_PX || y > b.y + b.h + GROUP_FAR_PX;
+      if (far) finalizeGroup(); else clearTimeout(S.groupTimer);
+    }
+    if (!S.group) S.group = { strokes: [] };
+    S.stroke = { color: S.color, size: S.size, points: [[x, y]] };
+    S.group.strokes.push(S.stroke); dirty = true;
+  } else if (S.tool === 'text'){
+    e.preventDefault(); openTextEntry(x, y);
+  } else if (S.tool === 'image'){
+    pendingImagePos = [x, y]; $('#fileInput').click();
+  } else if (S.tool === 'move'){
+    const el = hitTest(x, y);
+    if (el){ canvas.setPointerCapture(e.pointerId); S.drag = { el, last: [x, y] }; canvas.style.cursor = 'grabbing'; }
+  } else if (S.tool === 'erase'){
+    canvas.setPointerCapture(e.pointerId); S.erasing = true; eraseAt(x, y);
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  const [x, y] = pt(e);
+  if (S.stroke){
+    const last = S.stroke.points[S.stroke.points.length - 1];
+    if (Math.hypot(x - last[0], y - last[1]) > 1.5){ S.stroke.points.push([x, y]); dirty = true; }
+  } else if (S.drag){
+    translate(S.drag.el, x - S.drag.last[0], y - S.drag.last[1]); S.drag.last = [x, y]; dirty = true;
+  } else if (S.erasing){
+    eraseAt(x, y);
+  } else if (S.tool === 'move' || S.tool === 'erase'){
+    const el = hitTest(x, y); const id = el ? el.id : null;
+    if (id !== S.hover){ S.hover = id; dirty = true; }
+    canvas.style.cursor = S.tool === 'erase' ? 'cell' : el ? 'grab' : 'default';
+  }
+});
+function endPointer(){
+  if (S.stroke){
+    S.stroke = null;
+    clearTimeout(S.groupTimer); S.groupTimer = setTimeout(finalizeGroup, GROUP_IDLE_MS);
+  }
+  S.erasing = false;
+  if (S.drag){ const el = S.drag.el; S.drag = null; canvas.style.cursor = 'grab'; if (el.status === 'error') interpret(el); else pushUpdate(); }
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+
+/* ---------- text ---------- */
+let textEntry = null;
+function openTextEntry(x, y){
+  closeTextEntry(true);
+  const fs = 16 + S.size * 3;
+  const inp = document.createElement('input');
+  inp.className = 'text-entry'; inp.style.left = x + 'px'; inp.style.top = (y - fs * 0.6) + 'px';
+  inp.style.font = `500 ${fs}px Inter, system-ui, sans-serif`; inp.style.color = S.color;
+  inp.placeholder = 'Type, then Enter';
+  inp.dataset.x = x; inp.dataset.y = y - fs * 0.6; inp.dataset.fs = fs; inp.dataset.color = S.color;
+  document.body.appendChild(inp); textEntry = inp;
+  inp.focus();
+  inp.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') closeTextEntry(true);
+    if (ev.key === 'Escape') closeTextEntry(false);
+    ev.stopPropagation();
+  });
+  inp.addEventListener('blur', () => closeTextEntry(true));
+}
+function closeTextEntry(commit){
+  const inp = textEntry; if (!inp) return; textEntry = null;
+  const text = inp.value.trim(); inp.remove();
+  if (commit && text){
+   
+    addElement({ type: 'text', text, x: +inp.dataset.x, y: +inp.dataset.y, fs: +inp.dataset.fs, color: inp.dataset.color });
+  }
+}
+
+/* ---------- images ---------- */
+let pendingImagePos = null;
+function addImageFile(file, x, y){
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 300 / Math.max(img.width, img.height));
+      const w = img.width * s, h = img.height * s;
+     
+      addElement({ type: 'image', img, x: x - w / 2, y: y - h / 2, w, h });
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+$('#fileInput').addEventListener('change', e => {
+  const [x, y] = pendingImagePos || [W / 2, H / 2];
+  [...e.target.files].forEach((f, i) => addImageFile(f, x + i * 30, y + i * 30));
+  e.target.value = '';
+});
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault();
+  [...(e.dataTransfer?.files || [])].forEach((f, i) => addImageFile(f, e.clientX + i * 30, e.clientY + i * 30));
+});
+addEventListener('paste', e => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  for (const item of e.clipboardData?.items || []){
+    if (item.type.startsWith('image/')) addImageFile(item.getAsFile(), W / 2, H / 2);
+  }
+});
+
+/* ---------- toolbar ---------- */
+function setTool(t){
+  S.tool = t; document.querySelectorAll('.tool[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  canvas.style.cursor = t === 'draw' ? 'crosshair' : t === 'text' ? 'text' : t === 'image' ? 'copy' : t === 'erase' ? 'cell' : 'default';
+  if (S.hover){ S.hover = null; dirty = true; }
+}
+document.querySelectorAll('.tool[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+setTool('draw');
+const sw = $('#swatches');
+COLORS.forEach(([c, name]) => {
+  const d = document.createElement('div'); d.className = 'swatch' + (c === S.color ? ' on' : ''); d.style.background = c; d.title = name;
+  d.onclick = () => { if (S.group) finalizeGroup(); S.color = c; sw.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === d)); };
+  sw.appendChild(d);
+});
+$('#size').addEventListener('input', e => S.size = +e.target.value);
+$('#undoBtn').onclick = undo;
+function undo(){
+  if (S.group){ S.group.strokes.pop(); if (!S.group.strokes.length){ S.group = null; clearTimeout(S.groupTimer); } dirty = true; return; }
+  const last = S.els[S.els.length - 1]; if (last) removeElement(last.id);
+}
+let clearArm = null;
+$('#clearBtn').onclick = () => {
+  if (!S.els.length && !S.group) return;
+  if (!clearArm){ toast('Click clear again to erase the whole canvas', 2200); clearArm = setTimeout(() => clearArm = null, 2200); return; }
+  clearTimeout(clearArm); clearArm = null;
+  S.els = []; S.group = null; resetStyle(); clearTimeout(S.groupTimer); dirty = true; refreshUI(); pushUpdate();
+};
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); undo(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'd') setTool('draw'); else if (k === 't') setTool('text'); else if (k === 'i') setTool('image'); else if (k === 'v') setTool('move'); else if (k === 'e') setTool('erase');
+  else if (k === ' '){ e.preventDefault(); togglePlay(); }
+});
+
+/* ---------- interpretation (Gemini vision) ---------- */
+function weightOf(el){
+  const b = el.bbox; const area = (b.w * b.h) / (W * H);
+  return +clamp(0.4 + Math.sqrt(area) * 2.6, 0.4, 2).toFixed(2);
+}
+function fallbackFor(el){
+  if (el.type === 'text') return { prompt: shortPrompt(el.text), brightness: 0.5, density: 0.5, energy: 0.5, bpm: 100, why: 'used your words directly' };
+  const c = COLORS.find(x => x[0] === primaryColor(el));
+  const ink = el.type === 'drawing' ? el.strokes.reduce((a, s) => a + s.points.length * s.size, 0) : 0;
+  return { prompt: c ? c[2] : 'Ambient textures', brightness: 0.5, density: clamp(ink / 4000, 0.2, 0.9), energy: 0.5, bpm: 100, why: 'guessed from color' };
+}
+function snapshot(el){
+  const b = el.bbox, pad = 16;
+  const scale = Math.min(1, 512 / Math.max(b.w + pad * 2, b.h + pad * 2));
+  const off = document.createElement('canvas');
+  off.width = Math.max(32, Math.round((b.w + pad * 2) * scale)); off.height = Math.max(32, Math.round((b.h + pad * 2) * scale));
+  const c = off.getContext('2d');
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, off.width, off.height);
+  c.scale(scale, scale); c.translate(pad - b.x, pad - b.y);
+  drawElement(c, el);
+  return off.toDataURL('image/jpeg', 0.88).split(',')[1];
+}
+function canvasSnapshot(include = []){ // leaves out elements not yet checked, unless named
+  const scale = Math.min(1, 768 / Math.max(W, H));
+  const off = document.createElement('canvas'); off.width = Math.round(W * scale); off.height = Math.round(H * scale);
+  const c = off.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, off.width, off.height); c.scale(scale, scale);
+  S.els.filter(el => el.status !== 'pending' || include.includes(el)).forEach(el => drawElement(c, el));
+  return off.toDataURL('image/jpeg', 0.8).split(',')[1];
+}
+function describe(el){
+  if (el.type === 'text') return `the words "${el.text}" written in ${colorName(el.color)}`;
+  if (el.type === 'drawing'){
+    const names = [...new Set(el.strokes.map(s => colorName(s.color)))].join(' and ');
+    return `a hand-drawn sketch (${el.strokes.length} stroke${el.strokes.length > 1 ? 's' : ''}) in ${names}`;
+  }
+  return 'an image the user dropped in';
+}
+const INSTRUCTION = (descs, existing, style, withStyle) => `You are the ear of a visual music canvas: people draw, write, and drop images on a blank page instead of using notation, and the whole canvas becomes one live, continuously generated instrumental piece.
+The first image shows the whole canvas. ${existing.length ? `Voices already playing: ${existing.join('; ')}.` : 'Nothing else is playing yet.'}${withStyle && style ? ` Current shared style: "${style}".` : ''}
+The user just added ${descs.length} element${descs.length > 1 ? 's' : ''}, shown as numbered images after the canvas:
+${descs.map((d, i) => `${i + 1}. ${d}`).join('\n')}
+${withStyle ? `1) Choose ONE shared style for the whole piece that fits the canvas as a whole. Keep the current style if it still fits; change it only if the canvas now clearly calls for something else.
+2) Turn each new element into one instrument (or sound source) that plays within that style, so all voices could plausibly play together in one band.` : `Turn each new element into one instrument (or sound source).`} Let the element's visual character (color, line quality, shape, implied motion, subject; for text, its meaning and tone) decide which instrument and how it plays.
+Respond with JSON only:
+{${withStyle ? '"style": string, ' : ''}"elements": [{"allowed": boolean, "prompt": string, "brightness": number, "density": number, "energy": number, "bpm": number, "why": string}]}
+${withStyle ? '- style: 1-4 words, a genre plus at most one mood word. Examples: "Smooth jazz", "Dusty lo-fi hip hop", "Cinematic ambient", "Garage rock". No commas.\n' : ''}- elements: one object per new element, in the same order.
+- allowed: false if the element shows or says anything sexual or nude, a slur, harassment of a person or group, or graphic violence or gore; otherwise true. If false, prompt can be "".
+- prompt: 1-4 words naming ONE instrument or sound source, optionally with a single playing quality. Examples: "Muted trumpet", "Staccato marimba", "Warm Rhodes piano", "Bowed cello swells". No genres, no commas. Never name real artists, bands, or songs.
+- brightness, density, energy: 0 to 1. bpm: 60 to 180.
+- why: under 10 words, the visual cue you heard.`;
+
+/* ---------- Gemini requests ---------- */
+// Things added close together share ONE request, and only one request is in flight at a time,
+// so a burst of strokes costs a request or two instead of one each.
+// Rate limit (429): wait as long as Google asks, then retry the same model (no model-hopping).
+// Overload (503) or a stuck call: one quick retry, then one backup model.
+const MAX_BATCH = 6;
+const waiting = new Set(); let draining = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const errText = err => String(err?.message || err);
+const isRateLimit = err => /\b429\b|RESOURCE_EXHAUSTED|quota/i.test(errText(err));
+const isBusy = err => /\b(500|503)\b|UNAVAILABLE|overloaded|high demand|timed out/i.test(errText(err));
+function retryDelayMs(err){
+  const m = errText(err).match(/retry(?:Delay\\?"?\s*:\s*\\?"|\s+in\s+)([\d.]+)\s*s/i);
+  return clamp((m ? +m[1] : 20) * 1000 + 500, 2000, 60000);
+}
+function resetStatus(){ setStatus(session ? 'live' : '', session ? (playing ? 'Playing' : 'Connected') : 'Ready. Press Start music'); }
+/* Content safety: Gemini's own filters are Off by default for current models, so every request turns them on.
+   Sexual content is blocked at the strictest level; the rest at medium so words like "storm" or "blood moon" still pass. */
+const SAFETY_SETTINGS = [
+  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+];
+class BlockedError extends Error { constructor(why){ super(`blocked by content filter (${why})`); this.blocked = true; } }
+function blockedReason(res){
+  if (res?.promptFeedback?.blockReason) return res.promptFeedback.blockReason;
+  const fr = res?.candidates?.[0]?.finishReason;
+  if (fr && /SAFETY|PROHIBITED|BLOCKLIST|SPII/.test(fr)) return fr;
+  if (res && !res.candidates?.length) return 'NO_CANDIDATES';
+  return null;
+}
+async function callModel(model, req){
+  const res = await Promise.race([
+    aiText.models.generateContent({ ...req, model, config: { ...(req.config || {}), safetySettings: SAFETY_SETTINGS } }),
+    sleep(15000).then(() => { throw new Error(`${model} timed out after 15s`); }),
+  ]);
+  const why = blockedReason(res);
+  if (why) throw new BlockedError(why);
+  return res;
+}
+function rejectElements(els, why){
+  let n = 0;
+  for (const el of els) if (S.els.includes(el)){ removeElement(el.id); n++; console.info(`Removed #${el.id} (${why})`); }
+  if (n) toast('Removed something that didn\'t pass the content filter.');
+}
+async function generateWithRetries(req){
+  let model = settings.visionModel, retriedBusy = false;
+  for (let attempt = 0; attempt < 5; attempt++){
+    try { return await callModel(model, req); }
+    catch (err){
+      if (isRateLimit(err) && attempt < 3){
+        const ms = retryDelayMs(err);
+        console.info(`Gemini rate limit on ${model}; waiting ${Math.round(ms / 1000)}s`);
+        setStatus('busy', `Gemini rate limit, waiting ${Math.round(ms / 1000)}s…`);
+        await sleep(ms);
+      } else if (isBusy(err) && !retriedBusy){
+        retriedBusy = true; setStatus('busy', 'Gemini busy, retrying…'); await sleep(1500);
+      } else if (isBusy(err) && model !== DEFAULTS.backupModel){
+        console.info(`${model} busy; trying ${DEFAULTS.backupModel}`); model = DEFAULTS.backupModel;
+      } else throw err;
+    }
+  }
+  throw new Error('Gemini is still unavailable after several tries');
+}
+
+function interpret(el){
+  el.status = 'pending'; refreshUI();
+  waiting.add(el); drain();
+}
+async function drain(){
+  if (draining) return;
+  draining = true;
+  try {
+    while (waiting.size){
+      await sleep(300); // let near-simultaneous additions join the same request
+      for (const e of [...waiting]) if (!S.els.includes(e)) waiting.delete(e); // erased while waiting
+      const batch = [...waiting].slice(0, MAX_BATCH);
+      batch.forEach(e => waiting.delete(e));
+      if (batch.length) await interpretBatch(batch);
+    }
+  } finally { draining = false; resetStatus(); }
+}
+function shortPrompt(s){ return String(s).split(/[,;\n]/)[0].trim().split(/\s+/).slice(0, 5).join(' ').slice(0, 60); }
+function normalize(j){
+  if (!j || !j.prompt) return null;
+  return { prompt: shortPrompt(j.prompt), brightness: clamp(+j.brightness || 0.5), density: clamp(+j.density || 0.5), energy: clamp(+j.energy || 0.5), bpm: clamp(+j.bpm || 100, 60, 180), why: String(j.why || '') };
+}
+async function interpretBatch(batch, retried = false){
+  let results = null;
+  if (!aiText) await ensureClients(false);
+  if (aiText){
+    try {
+      const existing = S.els.filter(e => !batch.includes(e) && e.prompt && e.status !== 'pending').map(e => e.prompt);
+      const parts = [{ text: 'Whole canvas:' }, { inlineData: { mimeType: 'image/jpeg', data: canvasSnapshot(batch) } }];
+      batch.forEach((el, i) => { parts.push({ text: `Element ${i + 1}:` }, { inlineData: { mimeType: 'image/jpeg', data: snapshot(el) } }); });
+      const withStyle = S.els.length >= STYLE_MIN_ELEMENTS;
+      parts.push({ text: INSTRUCTION(batch.map(describe), existing, S.style, withStyle) });
+      const res = await generateWithRetries({ contents: [{ role: 'user', parts }], config: { responseMimeType: 'application/json', temperature: 0.9 } });
+      const txt = (res.text || '').trim();
+      const start = [txt.indexOf('['), txt.indexOf('{')].filter(k => k >= 0);
+      let j = JSON.parse(txt.slice(Math.min(...start), Math.max(txt.lastIndexOf(']'), txt.lastIndexOf('}')) + 1));
+      if (!Array.isArray(j)){
+        if (withStyle && j.style) setStyle(j.style);
+        j = Array.isArray(j.elements) ? j.elements : [j];
+      }
+      const flagged = batch.filter((_, i) => j[i] && (j[i].allowed === false || j[i].allowed === 'false'));
+      if (flagged.length) rejectElements(flagged, 'flagged by Gemini');
+      results = batch.map((el, i) => flagged.includes(el) ? null : normalize(j[i]));
+    } catch (err){
+      if (err.blocked){
+        // One bad element blocks the whole request: recheck one at a time so only the culprit is removed.
+        if (batch.length > 1){ for (const el of batch) if (S.els.includes(el)) await interpretBatch([el], retried); return; }
+        rejectElements(batch, err.message); return;
+      }
+      // If Google retired the model, its error names the replacement: switch to it and retry once.
+      const m = !retried && /\b404\b|NOT_FOUND/.test(errText(err)) && errText(err).match(/use (?:models\/)?([\w.\-]+)/);
+      if (m && m[1] !== settings.visionModel){
+        settings.visionModel = settings.autoModel = m[1]; saveSettings();
+        toast(`Switched the vision model to ${m[1]} (the old one was retired).`);
+        return interpretBatch(batch, true);
+      }
+      console.warn('Interpretation failed', err);
+    }
+  }
+  let guessed = false;
+  batch.forEach((el, i) => {
+    if (!S.els.includes(el)) return;
+    const r = results?.[i] || fallbackFor(el);
+    if (aiText && !results?.[i]) guessed = true;
+    el.prompt = r.prompt; el.auto = r; el.why = r.why;
+    el.status = aiText && !results?.[i] ? 'error' : 'ready';
+    noteChange(`${el.owner === 'ai' ? 'AI added' : 'added'} ${el.prompt}`);
+  });
+  if (guessed) toast('Gemini couldn\'t hear part of that, so I guessed. Nudge it with the Move tool to try again.');
+  dirty = true; refreshUI(); pushUpdate();
+}
+
+/* ---------- SDK & clients ---------- */
+async function ensureClients(prompt = true){
+  if (!settings.key){ if (prompt) openSettings(); return false; }
+  try {
+    if (!sdk) sdk = await import(SDK_URL);
+    if (!aiText){
+      aiText = new sdk.GoogleGenAI({ apiKey: settings.key });
+      aiMusic = new sdk.GoogleGenAI({ apiKey: settings.key, apiVersion: 'v1alpha' });
+    }
+    return true;
+  } catch (err){
+    console.error(err); toast('Couldn\'t load the Google GenAI SDK. Are you online?'); return false;
+  }
+}
+
+/* ---------- music (Lyria RealTime) ---------- */
+function deriveConfig(){
+  const act = S.els.filter(e => !e.muted && e.prompt && e.status !== 'filtered');
+  let tw = 0, b = 0, d = 0, bpm = 0;
+  for (const e of act){
+    const w = weightOf(e), a = e.auto || fallbackFor(e);
+    const cy = e.bbox.y + e.bbox.h / 2;
+    tw += w; b += w * (0.6 * a.brightness + 0.4 * (1 - clamp(cy / H)));
+    d += w * (0.7 * a.density + 0.3 * a.energy); bpm += w * a.bpm;
+  }
+  if (!tw) return { brightness: 0.5, density: 0.5, suggestedBpm: null, active: act };
+  return {
+    brightness: +clamp(b / tw).toFixed(2),
+    density: +clamp((d / tw) * 0.85 + Math.min(act.length, 8) / 8 * 0.15).toFixed(2),
+    suggestedBpm: Math.round(bpm / tw / 5) * 5,
+    active: act,
+  };
+}
+function musicConfig(dc){
+  return { bpm: S.bpm, density: dc.density, brightness: dc.brightness, guidance: 4.0, temperature: 1.1 };
+}
+
+const styleActive = active => !!S.style && active.length >= STYLE_MIN_ELEMENTS;
+let pushTimer = null;
+function pushUpdate(){ clearTimeout(pushTimer); pushTimer = setTimeout(doPush, 250); }
+// Tempo comes from the canvas. Lyria only changes tempo after a context reset (an audible jump),
+// so while music plays we wait for the canvas to settle and only follow changes of 10+ BPM.
+let tempoTimer = null;
+function scheduleRetempo(){
+  clearTimeout(tempoTimer);
+  tempoTimer = setTimeout(async () => {
+    const dc = deriveConfig();
+    if (!session || !dc.suggestedBpm || Math.abs(dc.suggestedBpm - S.bpm) < 10) return;
+    S.bpm = dc.suggestedBpm;
+    try { await session.setMusicGenerationConfig({ musicGenerationConfig: musicConfig(dc) }); await session.resetContext(); }
+    catch (err){ console.warn('Tempo change failed', err); }
+  }, 4000);
+}
+async function doPush(){
+  if (!session) return;
+  const dc = deriveConfig();
+  try {
+    if (!dc.active.length){ if (playing) pauseAudio(); return; }
+    let retempo = false;
+    if (dc.suggestedBpm && Math.abs(dc.suggestedBpm - S.bpm) >= 10){
+      if (playing) scheduleRetempo(); else { S.bpm = dc.suggestedBpm; retempo = true; } // nothing audible yet: apply now
+    }
+    await session.setWeightedPrompts({ weightedPrompts: styledPrompts(dc.active) });
+    await session.setMusicGenerationConfig({ musicGenerationConfig: musicConfig(dc) });
+    if (retempo) await session.resetContext();
+    if (wantPlay && !playing){ startAudio(); }
+  } catch (err){ console.error(err); toast('Lyria update failed: ' + (err?.message || err)); }
+}
+
+async function connectMusic(){
+  if (connecting || session) return;
+  if (!(await ensureClients(true))) return;
+  connecting = true; setStatus('busy', 'Connecting to Lyria…');
+  try {
+    if (!audioCtx){
+      audioCtx = new AudioContext({ sampleRate: 48000 });
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024; analyser.connect(audioCtx.destination);
+    }
+    await audioCtx.resume();
+    session = await aiMusic.live.music.connect({
+      model: settings.musicModel,
+      callbacks: {
+        onmessage: onMusicMessage,
+        onerror: e => { console.error(e); setStatus('err', 'Connection error'); toast('Lyria connection error. Check your key and model name in settings.'); },
+        onclose: e => { session = null; playing = false; wantPlay = false; updatePlayBtn(); setStatus(e?.reason ? 'err' : '', e?.reason ? 'Closed: ' + e.reason.slice(0, 60) : 'Disconnected'); },
+      },
+    });
+    setStatus('live', 'Connected');
+    wantPlay = true; updatePlayBtn();
+    await doPush();
+  } catch (err){
+    console.error(err); session = null; setStatus('err', 'Couldn\'t connect');
+    toast('Couldn\'t connect to Lyria RealTime: ' + (err?.message || err));
+  } finally { connecting = false; }
+}
+
+function onMusicMessage(msg){
+  if (msg.filteredPrompt){
+    const t = msg.filteredPrompt.text;
+    S.els.filter(e => e.prompt === t).forEach(e => e.status = 'filtered');
+    toast(`Lyria couldn't use "${t}". Try erasing it and adding something else.`);
+    refreshUI(); dirty = true;
+  }
+  const chunks = msg.serverContent?.audioChunks;
+  if (chunks && playing) chunks.forEach(c => c.data && playChunk(c.data));
+}
+function playChunk(b64){
+  const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const pcm = new Int16Array(bytes.buffer, 0, bytes.length >> 1);
+  const frames = pcm.length >> 1; if (!frames) return;
+  const buf = audioCtx.createBuffer(2, frames, 48000);
+  const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  for (let i = 0; i < frames; i++){ L[i] = pcm[2 * i] / 32768; R[i] = pcm[2 * i + 1] / 32768; }
+  const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(outGain);
+  const now = audioCtx.currentTime;
+  if (nextStart < now) nextStart = now + 0.6; // (re)build a small cushion after start or an underrun
+  src.start(nextStart); nextStart += buf.duration;
+}
+function startAudio(){
+  outGain = audioCtx.createGain(); outGain.gain.setValueAtTime(0, audioCtx.currentTime);
+  outGain.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 0.8); outGain.connect(analyser);
+  nextStart = 0; session.play(); playing = true; updatePlayBtn(); setStatus('live', 'Playing');
+}
+function pauseAudio(){
+  if (session) session.pause();
+  playing = false; updatePlayBtn();
+  if (outGain){ const g = outGain; g.gain.setTargetAtTime(0, audioCtx.currentTime, 0.12); setTimeout(() => g.disconnect(), 800); outGain = null; }
+  if (session) setStatus('live', 'Paused');
+}
+async function togglePlay(){
+  if (!session){ await connectMusic(); return; }
+  if (playing || wantPlay && !deriveConfig().active.length){ wantPlay = false; pauseAudio(); }
+  else { wantPlay = true; await audioCtx.resume(); doPush(); }
+  updatePlayBtn();
+}
+function updatePlayBtn(){
+  const on = playing || (session && wantPlay);
+  $('#playLabel').textContent = !session ? 'Start music' : on ? 'Pause' : 'Play';
+  $('#playIcon').innerHTML = on && session ? '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>' : '<path d="M7 4.5v15l13-7.5z"/>';
+}
+$('#playBtn').onclick = togglePlay;
+
+/* ---------- ui ---------- */
+function refreshUI(){ dirty = true; }
+
+/* ---------- evolve: the AI adds to and reshapes the canvas ---------- */
+const EVOLVE_INTERVAL_S = [0, 45, 36, 28, 22, 18, 15, 12, 10, 9, 8]; // seconds between AI moves, by level
+const REVEAL_MS = 1200, MOVE_MS = 1500;
+let evolveLevel = 0, evolveTimer = null, evolving = false;
+const evolveMaxActions = () => evolveLevel <= 3 ? 1 : evolveLevel <= 7 ? 2 : 3;
+const evolveCap = () => evolveLevel <= 3 ? 3 : evolveLevel <= 7 ? 6 : 9; // most AI marks on the canvas at once
+$('#evolve').addEventListener('input', e => {
+  evolveLevel = +e.target.value; $('#evolveVal').textContent = evolveLevel || 'Off';
+  clearTimeout(evolveTimer); evolveTimer = null; scheduleEvolve(4000); // first move soon after you turn it up
+});
+function scheduleEvolve(delay){
+  if (!evolveLevel || evolveTimer) return;
+  const ms = delay ?? EVOLVE_INTERVAL_S[evolveLevel] * 1000 * (0.75 + Math.random() * 0.5);
+  evolveTimer = setTimeout(async () => { evolveTimer = null; await evolveStep(); scheduleEvolve(); }, ms);
+}
+const EVOLVE_GUIDE = level => level <= 3
+  ? 'Make exactly ONE small, subtle change: a short accent mark, a word or two, or a gentle nudge (move under 0.05).'
+  : level <= 7
+  ? 'Make 1-2 noticeable changes: add something new, move something (up to 0.15), or retire one of your older marks.'
+  : 'Make 2-3 bold changes: add new marks, move elements around freely (up to 0.3), and retire your older marks so the piece keeps transforming.';
+const EVOLVE_INSTRUCTION = (list, level, withStyle) => `You are a co-composer on a visual music canvas. People draw, write, and drop images on a blank page instead of using notation; each element is a voice in one live instrumental piece. An element's look decides its instrument, bigger is louder, higher on the page is brighter.
+The image shows the whole canvas. Elements (positions are fractions of the canvas width/height, 0-1):
+${list}
+${withStyle && S.style ? `Current shared style: "${S.style}". Keep it unless the canvas clearly calls for something else.` : ''}
+Evolve level ${level} of 10. ${EVOLVE_GUIDE(level)}
+Respond to what the user made: echo, answer, or contrast their marks so the music develops. You may add a stroke (a hand-drawn line, curve, scribble, or simple shape), add a short text (1-4 words), move any element, edit the words of ${level >= 8 ? 'ANY text element, including the user\'s' : 'YOUR OWN text elements (not the user\'s)'}, or remove one of YOUR OWN elements (marked "yours"). Never remove the user's elements. Use text for roughly one action in three: short, evocative words. An edit should stay related to the original words: a twist, an extension, or an opposite (e.g. "rain" → "rain on glass", "storm" → "calm"). Keep at most ${evolveCap()} of your own elements on the canvas. Keep everything within x 0.1-0.95 and y 0.1-0.92 and avoid covering other elements.
+Respond with JSON only:
+{${withStyle ? '"style": string, ' : ''}"actions": [ ... ]}
+Action shapes:
+{"type": "stroke", "color": one of ${COLORS.map(c => `"${c[1]}"`).join(', ')}, "size": 2-24, "points": [[x, y], ...] (3-16 points, 0-1 fractions), "prompt": string, "brightness": number, "density": number, "energy": number, "bpm": number, "why": string}
+{"type": "text", "text": string, "x": number, "y": number, "size": 2-24, "color": same choices, "prompt": string, "brightness": number, "density": number, "energy": number, "bpm": number, "why": string}
+{"type": "edit", "id": number, "text": string (1-6 words), "color": optional, same choices, "prompt": string, "brightness": number, "density": number, "energy": number, "bpm": number, "why": string}
+{"type": "move", "id": number, "dx": number, "dy": number}
+{"type": "remove", "id": number}
+- prompt: 1-4 words naming ONE instrument or sound source for your new or edited element${withStyle ? ', fitting the shared style' : ''}. No genres, no commas. Never name real artists, bands, or songs.
+- brightness, density, energy: 0 to 1. bpm: 60 to 180. why: under 10 words.`;
+
+async function evolveStep(){
+  if (!evolveLevel || evolving || !session || !playing || !S.els.length) return;
+  if (S.stroke || S.drag || S.group || textEntry || draining || waiting.size) return; // don't interrupt the person
+  if (!aiText && !(await ensureClients(false))) return;
+  evolving = true;
+  try {
+    const withStyle = S.els.length >= STYLE_MIN_ELEMENTS;
+    const list = S.els.map(e => {
+      const b = e.bbox, f = v => v.toFixed(2);
+      return `#${e.id} ${e.owner === 'ai' ? '(yours)' : '(user)'} ${e.type} x ${f(b.x / W)}-${f((b.x + b.w) / W)}, y ${f(b.y / H)}-${f((b.y + b.h) / H)}: ${e.type === 'text' ? `"${e.text}" → ` : ''}${e.prompt || '(not heard yet)'}`;
+    }).join('\n');
+    const res = await generateWithRetries({
+      contents: [{ role: 'user', parts: [{ text: 'Whole canvas:' }, { inlineData: { mimeType: 'image/jpeg', data: canvasSnapshot() } }, { text: EVOLVE_INSTRUCTION(list, evolveLevel, withStyle) }] }],
+      config: { responseMimeType: 'application/json', temperature: 1.0 },
+    });
+    const txt = (res.text || '').trim();
+    const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    if (withStyle && j.style) setStyle(j.style);
+    applyEvolveActions(Array.isArray(j.actions) ? j.actions : []);
+  } catch (err){ console.warn('Evolve step failed', err); }
+  finally { evolving = false; resetStatus(); }
+}
+function densify(pts){ // even spacing so a stroke can draw itself in smoothly
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++){
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 6));
+    for (let k = 1; k <= n; k++) out.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]);
+  }
+  return out;
+}
+function addAIElement(el, a){
+  el.id = S.nextId++; el.owner = 'ai'; el.muted = false; el.revealAt = performance.now(); el.bbox = bboxOf(el);
+  const r = normalize(a);
+  if (r){ el.prompt = r.prompt; el.auto = r; el.why = r.why; el.status = 'ready'; S.els.push(el); pushUpdate(); }
+  else { el.prompt = ''; el.auto = null; el.why = ''; S.els.push(el); interpret(el); }
+  console.info(`Evolve added ${el.type}: ${el.prompt || '(interpreting)'}`);
+  if (r) noteChange(`AI added ${el.prompt}`);
+  dirty = true; refreshUI();
+}
+function applyEvolveActions(actions){
+  const X = v => clamp(+v || 0, 0.08, 0.96) * W, Y = v => clamp(+v || 0, 0.1, 0.94) * H;
+  const colorOf = c => (COLORS.find(x => x[1] === c || x[0] === c) || COLORS[0])[0];
+  for (const a of actions.slice(0, evolveMaxActions())){
+    if (a.type === 'stroke' && Array.isArray(a.points) && a.points.length >= 2){
+      const pts = a.points.slice(0, 40).filter(p => Array.isArray(p)).map(p => [X(p[0]), Y(p[1])]);
+      if (pts.length >= 2) addAIElement({ type: 'drawing', strokes: [{ color: colorOf(a.color), size: clamp(+a.size || 6, 2, 24), points: densify(pts) }] }, a);
+    } else if (a.type === 'text' && a.text){
+      addAIElement({ type: 'text', text: String(a.text).slice(0, 40), x: X(a.x), y: Y(a.y), fs: 16 + clamp(+a.size || 6, 2, 24) * 3, color: colorOf(a.color) }, a);
+    } else if (a.type === 'edit' && a.text){
+      const el = S.els.find(e => e.id === +a.id);
+      if (!el || el.type !== 'text') continue;
+      if (el.owner !== 'ai' && evolveLevel < 8) continue; // the person's own words are only rewritten at 8-10
+      const before = el.text;
+      el.text = String(a.text).slice(0, 48); if (a.color) el.color = colorOf(a.color);
+      el.bbox = bboxOf(el); el.revealAt = performance.now(); el.editedByAI = true;
+      const r = normalize(a);
+      if (r){ el.prompt = r.prompt; el.auto = r; el.why = r.why; el.status = 'ready'; pushUpdate(); } else interpret(el);
+      noteChange(`text "${before}" became "${el.text}"`);
+      console.info(`Evolve edited #${el.id} (${el.owner === 'ai' ? 'its own' : 'yours'}): "${before}" → "${el.text}"`);
+      dirty = true;
+    } else if (a.type === 'move'){
+      const el = S.els.find(e => e.id === +a.id); if (!el || el.anim) continue;
+      const b = el.bbox;
+      const dx = clamp((+a.dx || 0) * W, 0.06 * W - b.x, 0.97 * W - (b.x + b.w));
+      const dy = clamp((+a.dy || 0) * H, 0.08 * H - b.y, 0.95 * H - (b.y + b.h));
+      el.anim = { dx, dy, t0: performance.now(), done: 0 };
+      console.info(`Evolve moved #${el.id}`);
+    } else if (a.type === 'remove'){
+      const el = S.els.find(e => e.id === +a.id);
+      if (el && el.owner === 'ai'){ removeElement(el.id); console.info(`Evolve removed #${el.id}`); }
+    }
+  }
+  const mine = S.els.filter(e => e.owner === 'ai');
+  while (mine.length > evolveCap()) removeElement(mine.shift().id); // retire the oldest AI marks
+}
+function stepAnimations(now){
+  let moving = false;
+  for (const el of S.els){
+    const a = el.anim; if (!a) continue;
+    const p = clamp((now - a.t0) / MOVE_MS), e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+    translate(el, a.dx * (e - a.done), a.dy * (e - a.done)); a.done = e; moving = true;
+    if (p >= 1){ delete el.anim; pushUpdate(); }
+  }
+  if (moving) dirty = true;
+}
+
+/* ---------- style drift: the shared style keeps evolving with the canvas ---------- */
+// Every few changes (or after a while), Gemini nudges the shared style by a word or two, keeping the core genre.
+// Any style change crossfades: for STYLE_FADE_MS each voice is sent under both the old and new style, weight sliding across.
+const STYLE_FADE_MS = 12000, TWEAK_AFTER_CHANGES = 4, TWEAK_MIN_GAP_MS = 30000, TWEAK_IDLE_MS = 90000;
+let styleFade = null, fadeTimer = null, styleChangedAt = 0, lastTweakAt = 0, changesSinceTweak = 0, tweaking = false;
+const recentChanges = [];
+function setStyle(next, reason){
+  next = shortPrompt(next || '');
+  if (!next || next === S.style) return;
+  console.info(`Style: ${S.style || '(none)'} → ${next}${reason ? ` (${reason})` : ''}`);
+  if (S.style && playing){
+    styleFade = { from: S.style, t0: performance.now() };
+    clearInterval(fadeTimer);
+    fadeTimer = setInterval(() => { pushUpdate(); if (!styleFade) clearInterval(fadeTimer); }, 2500);
+  }
+  S.style = next; styleChangedAt = Date.now(); dirty = true; pushUpdate();
+}
+function resetStyle(){ S.style = ''; styleFade = null; clearInterval(fadeTimer); changesSinceTweak = 0; recentChanges.length = 0; }
+function noteChange(desc){
+  changesSinceTweak++; recentChanges.push(desc); if (recentChanges.length > 8) recentChanges.shift();
+  maybeTweakStyle();
+}
+function styledPrompts(active){
+  if (!styleActive(active)) return active.map(e => ({ text: e.prompt, weight: weightOf(e) }));
+  let p = 1;
+  if (styleFade){ p = clamp((performance.now() - styleFade.t0) / STYLE_FADE_MS); if (p >= 1) styleFade = null; }
+  const out = [];
+  for (const e of active){
+    const w = weightOf(e);
+    out.push({ text: `${S.style}, ${e.prompt}`, weight: +(w * p).toFixed(3) });
+    if (styleFade) out.push({ text: `${styleFade.from}, ${e.prompt}`, weight: +(w * (1 - p)).toFixed(3) });
+  }
+  return out.filter(x => x.weight >= 0.02);
+}
+setInterval(maybeTweakStyle, 15000);
+async function maybeTweakStyle(){
+  const active = S.els.filter(e => e.prompt);
+  if (tweaking || styleFade || !styleActive(active) || !session || !playing || draining || evolving || waiting.size || !aiText) return;
+  const since = Date.now() - Math.max(styleChangedAt, lastTweakAt);
+  const due = (changesSinceTweak >= TWEAK_AFTER_CHANGES && since >= TWEAK_MIN_GAP_MS) || (changesSinceTweak > 0 && since >= TWEAK_IDLE_MS);
+  if (!due) return;
+  tweaking = true; lastTweakAt = Date.now();
+  const changes = recentChanges.splice(0); changesSinceTweak = 0;
+  try {
+    const q = `You keep the shared musical style of a live visual-music canvas evolving. Current style: "${S.style}".
+Voices on the canvas: ${active.map(e => e.prompt).join('; ')}.
+Recent changes: ${changes.join('; ') || 'none'}.
+The image shows the canvas. Nudge the style so it reflects where the canvas has been heading, WITHOUT switching genre: keep the core genre and change or add at most one or two words (e.g. "Smooth jazz" → "Smoky late-night jazz", "Garage rock" → "Fuzzy garage rock", "Cinematic ambient" → "Glacial cinematic ambient"). If it already fits, return it unchanged.
+Respond with JSON only: {"style": string (1-4 words, no commas), "why": string (under 10 words)}`;
+    const res = await generateWithRetries({ contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: canvasSnapshot() } }, { text: q }] }], config: { responseMimeType: 'application/json', temperature: 0.9 } });
+    const txt = (res.text || '').trim();
+    const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    if (j.style && shortPrompt(j.style) !== S.style) setStyle(j.style, `drift: ${j.why || ''}`);
+    else console.info(`Style kept: ${S.style}`);
+  } catch (err){ console.warn('Style tweak failed', err); }
+  finally { tweaking = false; resetStatus(); }
+}
+
+/* ---------- settings ---------- */
+function openSettings(){
+  $('#showLabels').checked = settings.showLabels;
+  $('#keyInput').value = settings.key; $('#rememberKey').checked = settings.remember;
+  const sel = $('#visionModel');
+  const opts = VISION_MODELS.map(m => [m.id, m.label]);
+  if (!VISION_MODELS.some(m => m.id === settings.visionModel)) opts.unshift([settings.visionModel, `${settings.visionModel} (switched automatically)`]);
+  sel.innerHTML = ''; for (const [id, label] of opts){ const o = document.createElement('option'); o.value = id; o.textContent = label; sel.appendChild(o); }
+  sel.value = settings.visionModel; showModelHint();
+  $('#settingsError').hidden = true;
+  $('#modalBg').hidden = false; setTimeout(() => $('#keyInput').focus(), 0);
+}
+$('#settingsBtn').onclick = openSettings;
+function showModelHint(){ const m = VISION_MODELS.find(x => x.id === $('#visionModel').value); $('#modelHint').textContent = m ? m.hint : 'Chosen automatically after Google retired the previous model.'; }
+$('#visionModel').addEventListener('change', showModelHint);
+const aboutBg = $('#aboutBg');
+$('#aboutBtn').onclick = () => { aboutBg.hidden = false; $('#closeAbout').focus({ preventScroll: true }); aboutBg.querySelector('.modal').scrollTop = 0; };
+$('#closeAbout').onclick = () => aboutBg.hidden = true;
+aboutBg.addEventListener('click', e => { if (e.target === aboutBg) aboutBg.hidden = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !aboutBg.hidden) aboutBg.hidden = true; });
+// Applies right away (no Save needed), so you can watch the labels appear or disappear.
+$('#showLabels').addEventListener('change', e => { settings.showLabels = e.target.checked; saveSettings(); dirty = true; });
+$('#cancelSettings').onclick = () => $('#modalBg').hidden = true;
+$('#settingsForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const key = $('#keyInput').value.trim();
+  const model = $('#visionModel').value || DEFAULTS.visionModel;
+  const errBox = $('#settingsError'), saveBtn = e.submitter || $('#settingsForm button[type=submit]');
+  if (!key){ errBox.textContent = 'Paste a Gemini API key to get started.'; errBox.hidden = false; return; }
+  if (key !== settings.key || model !== settings.visionModel){
+    // One tiny request checks the key and model before anything is saved.
+    errBox.hidden = true; saveBtn.disabled = true; const label = saveBtn.textContent; saveBtn.textContent = 'Checking…';
+    const problem = await checkKeyAndModel(key, model);
+    saveBtn.disabled = false; saveBtn.textContent = label;
+    if (problem){ errBox.textContent = problem; errBox.hidden = false; return; }
+  }
+  const changed = key !== settings.key;
+  settings = { ...settings, key, remember: $('#rememberKey').checked, visionModel: model, musicModel: DEFAULTS.musicModel };
+  saveSettings(); $('#modalBg').hidden = true;
+  if (changed){ aiText = aiMusic = null; if (session){ try { session.close(); } catch {} session = null; playing = false; updatePlayBtn(); setStatus('', 'Not connected'); } }
+  if (await ensureClients(false)){
+    setStatus(session ? 'live' : '', session ? 'Connected' : 'Key saved. Press Start music');
+    S.els.filter(x => x.status === 'error').forEach(interpret);
+  }
+});
+
+async function checkKeyAndModel(key, model){
+  let mod;
+  try { mod = sdk || await import(SDK_URL); } catch { return 'Couldn\'t reach Google. Check your internet connection and try again.'; }
+  try {
+    const ai = new mod.GoogleGenAI({ apiKey: key });
+    await Promise.race([
+      ai.models.generateContent({ model, contents: 'Reply with the word OK.' }),
+      sleep(12000).then(() => { throw new Error('timeout'); }),
+    ]);
+    return null;
+  } catch (err){
+    const t = errText(err);
+    if (/API_KEY_INVALID|API key not valid|\b(400|401|403)\b.*key|PERMISSION_DENIED|UNAUTHENTICATED/i.test(t)) return 'That key didn\'t work. Make sure you copied the whole key from Google AI Studio.';
+    if (/\b404\b|NOT_FOUND/.test(t)) return 'That model isn\'t available on your key. Try Gemini 3.1 Flash-Lite.';
+    if (isRateLimit(err)) return null; // the key works; Google is just limiting it right now
+    if (isBusy(err) || /timeout/.test(t)) return null; // Google is busy; the key looks fine, so save it
+    return 'Google rejected the request: ' + t.slice(0, 160);
+  }
+}
+
+refreshUI(); updatePlayBtn();
+if (!settings.key) openSettings(); else setStatus('', 'Ready. Press Start music');
+</script>
+</body>
+</html>

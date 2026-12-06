@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UploadSite",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::componium21-site-941236174380-us-east-1-an/index.html"
+    },
+    {
+      "Sid": "ClearCloudFrontCache",
+      "Effect": "Allow",
+      "Action": "cloudfront:CreateInvalidation",
+      "Resource": "arn:aws:cloudfront::941236174380:distribution/E34FBZHFUDCUGU"
+    }
+  ]
+}

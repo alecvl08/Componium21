@@ -1,0 +1,41 @@
+# Deploys index.html to S3 and clears the CloudFront cache whenever it changes on main.
+# Needs three repository variables (Settings > Secrets and variables > Actions > Variables):
+#   AWS_DEPLOY_ROLE_ARN         arn:aws:iam::941236174380:role/componium21-github-deploy
+#   S3_BUCKET                   componium21-site-941236174380-us-east-1-an
+#   CLOUDFRONT_DISTRIBUTION_ID  E34FBZHFUDCUGU
+name: Deploy to AWS
+
+on:
+  push:
+    branches: [main]
+    paths: [index.html]
+  workflow_dispatch: # also lets you deploy by hand from the Actions tab
+
+permissions:
+  id-token: write # lets GitHub request short-lived AWS credentials (no stored keys)
+  contents: read
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Upload to S3
+        run: >
+          aws s3 cp index.html "s3://${{ vars.S3_BUCKET }}/index.html"
+          --content-type "text/html; charset=utf-8"
+          --cache-control "public, max-age=300"
+
+      - name: Clear CloudFront cache
+        run: >
+          aws cloudfront create-invalidation
+          --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}"
+          --paths "/" "/index.html"

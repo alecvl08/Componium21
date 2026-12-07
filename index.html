@@ -417,7 +417,8 @@ function frame(){
     level = level * 0.8 + clamp(rms * 3) * 0.2;
   } else level *= 0.9;
   const pending = S.els.some(e => e.status === 'pending');
-  if (dirty || playing || pending || level > 0.01) render();
+  const revealing = S.els.some(e => e.revealAt && performance.now() - e.revealAt < REVEAL_MS + 100);
+  if (dirty || playing || pending || revealing || level > 0.01) render();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -978,7 +979,7 @@ The image shows the whole canvas. Elements (positions are fractions of the canva
 ${list}
 ${withStyle && S.style ? `Current shared style: "${S.style}". Keep it unless the canvas clearly calls for something else.` : ''}
 Evolve level ${level} of 10. ${EVOLVE_GUIDE(level)}
-Respond to what the user made: echo, answer, or contrast their marks so the music develops. You may add a stroke (a hand-drawn line, curve, scribble, or simple shape), add a short text (1-4 words), move any element, edit the words of ${level >= 8 ? 'ANY text element, including the user\'s' : 'YOUR OWN text elements (not the user\'s)'}, or remove one of YOUR OWN elements (marked "yours"). Never remove the user's elements. Use text for roughly one action in three: short, evocative words. An edit should stay related to the original words: a twist, an extension, or an opposite (e.g. "rain" → "rain on glass", "storm" → "calm"). Keep at most ${evolveCap()} of your own elements on the canvas. Keep everything within x 0.1-0.95 and y 0.1-0.92 and avoid covering other elements.
+Respond to what the user made: echo, answer, or contrast their marks so the music develops. You may add a stroke (a hand-drawn line, curve, scribble, or simple shape), add a short text (1-4 words), move any element, edit the words of ${level >= 8 ? 'ANY text element, including the user\'s' : 'YOUR OWN text elements (not the user\'s)'}, or remove one of YOUR OWN elements (marked "yours"). Never remove the user's elements. Use text for roughly one action in three: short, evocative words. An edit should stay related to the original words: a twist, an extension, or an opposite (e.g. "rain" → "rain on glass", "storm" → "calm"). Keep at most ${evolveCap()} of your own elements on the canvas. Keep everything within x 0.1-0.95 and y 0.1-0.92 and avoid covering other elements. For text, x and y mark where the words BEGIN (top-left) and the words extend to the right, so start text far enough left to fit (rarely past x 0.6).
 Respond with JSON only:
 {${withStyle ? '"style": string, ' : ''}"actions": [ ... ]}
 Action shapes:
@@ -1020,8 +1021,27 @@ function densify(pts){ // even spacing so a stroke can draw itself in smoothly
   }
   return out;
 }
+// Everything Evolve places must end up fully visible: right of the toolbar, below the header, above the footer note.
+function safeArea(){
+  const tb = $('#toolbar').getBoundingClientRect();
+  return { l: tb.right + 12, r: W - 16, t: W <= 560 ? 96 : 64, b: H - 30 };
+}
+function fitInSafeArea(el){
+  const A = safeArea();
+  if (el.type === 'text'){ // words too wide for the screen get smaller, down to a readable minimum
+    el.bbox = bboxOf(el);
+    for (let i = 0; i < 40 && el.bbox.w > A.r - A.l && el.fs > 14; i++){ el.fs = Math.max(14, el.fs - 2); el.bbox = bboxOf(el); }
+  } else if (el.type === 'drawing'){ // a drawing bigger than the area is scaled down around its center
+    const b = bboxOf(el), k = Math.min(1, (A.r - A.l) / b.w, (A.b - A.t) / b.h);
+    if (k < 1){ const cx = b.x + b.w / 2, cy = b.y + b.h / 2; el.strokes.forEach(s => s.points.forEach(p => { p[0] = cx + (p[0] - cx) * k; p[1] = cy + (p[1] - cy) * k; })); }
+  }
+  const b = bboxOf(el);
+  const dx = b.x < A.l ? A.l - b.x : (b.x + b.w > A.r ? A.r - (b.x + b.w) : 0);
+  const dy = b.y < A.t ? A.t - b.y : (b.y + b.h > A.b ? A.b - (b.y + b.h) : 0);
+  if (dx || dy) translate(el, dx, dy); else el.bbox = b;
+}
 function addAIElement(el, a){
-  el.id = S.nextId++; el.owner = 'ai'; el.muted = false; el.revealAt = performance.now(); el.bbox = bboxOf(el);
+  el.id = S.nextId++; el.owner = 'ai'; el.muted = false; el.revealAt = performance.now(); fitInSafeArea(el);
   const r = normalize(a);
   if (r){ el.prompt = r.prompt; el.auto = r; el.why = r.why; el.status = 'ready'; S.els.push(el); pushUpdate(); }
   else { el.prompt = ''; el.auto = null; el.why = ''; S.els.push(el); interpret(el); }
@@ -1030,7 +1050,7 @@ function addAIElement(el, a){
   dirty = true; refreshUI();
 }
 function applyEvolveActions(actions){
-  const X = v => clamp(+v || 0, 0.08, 0.96) * W, Y = v => clamp(+v || 0, 0.1, 0.94) * H;
+  const X = v => clamp(+v || 0, 0, 1) * W, Y = v => clamp(+v || 0, 0, 1) * H; // fitted into the visible area afterward
   const colorOf = c => (COLORS.find(x => x[1] === c || x[0] === c) || COLORS[0])[0];
   for (const a of actions.slice(0, evolveMaxActions())){
     if (a.type === 'stroke' && Array.isArray(a.points) && a.points.length >= 2){
@@ -1044,7 +1064,7 @@ function applyEvolveActions(actions){
       if (el.owner !== 'ai' && evolveLevel < 8) continue; // the person's own words are only rewritten at 8-10
       const before = el.text;
       el.text = String(a.text).slice(0, 48); if (a.color) el.color = colorOf(a.color);
-      el.bbox = bboxOf(el); el.revealAt = performance.now(); el.editedByAI = true;
+      fitInSafeArea(el); el.revealAt = performance.now(); el.editedByAI = true;
       const r = normalize(a);
       if (r){ el.prompt = r.prompt; el.auto = r; el.why = r.why; el.status = 'ready'; pushUpdate(); } else interpret(el);
       noteChange(`text "${before}" became "${el.text}"`);
@@ -1052,9 +1072,9 @@ function applyEvolveActions(actions){
       dirty = true;
     } else if (a.type === 'move'){
       const el = S.els.find(e => e.id === +a.id); if (!el || el.anim) continue;
-      const b = el.bbox;
-      const dx = clamp((+a.dx || 0) * W, 0.06 * W - b.x, 0.97 * W - (b.x + b.w));
-      const dy = clamp((+a.dy || 0) * H, 0.08 * H - b.y, 0.95 * H - (b.y + b.h));
+      const b = el.bbox, A = safeArea();
+      const dx = clamp((+a.dx || 0) * W, A.l - b.x, A.r - (b.x + b.w));
+      const dy = clamp((+a.dy || 0) * H, A.t - b.y, A.b - (b.y + b.h));
       el.anim = { dx, dy, t0: performance.now(), done: 0 };
       console.info(`Evolve moved #${el.id}`);
     } else if (a.type === 'remove'){
